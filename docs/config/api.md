@@ -1175,6 +1175,25 @@ into the notebook as `KEYCLOAK_CLIENT_SECRET_FILE`.
    matches the notebook owner and its `azp` matches `API_PLATFORM_TOKEN_NOTEBOOK_CLIENT_ID`.
 5. Keep full-scope inheritance disabled. Explicitly assign only the file-service roles, claims,
    scopes, and audiences required inside the notebook.
+   **Required after every import:** map the realm roles `consumer` and `provider` into the client's
+   scope. The client JSON cannot carry this, because Keycloak's client import ignores role scope
+   mappings. Without it, exchanged tokens have no `realm_access` claim and the file API rejects
+   every databank download with `403 Required role not found`, even for users who hold
+   `consumer`. In the Admin Console, open **Clients → sandbox-notebook → Client scopes →
+   sandbox-notebook-dedicated → Scope → Assign role → Realm roles**, then select `consumer` and
+   `provider`. Or, with `kcadm.sh` logged in to the realm:
+
+   ```bash
+   REALM=nha
+   CID=$(kcadm.sh get clients -r "$REALM" -q clientId=sandbox-notebook --fields id --format csv --noquotes)
+   kcadm.sh create "clients/$CID/scope-mappings/realm" -r "$REALM" \
+     -b "[$(kcadm.sh get roles/consumer -r "$REALM"),$(kcadm.sh get roles/provider -r "$REALM")]"
+   kcadm.sh get "clients/$CID/scope-mappings/realm" -r "$REALM" --fields name
+   ```
+
+   Verify with a fresh notebook token: its claims must include `realm_access.roles` containing the
+   user's `consumer` or `provider` role. The mapping only lets a role through that the user
+   already holds.
 6. Configure sidecar `KEYCLOAK_TOKEN_URL` for the same realm used by API authentication. The API
    realm, token endpoint, and downstream file API must form one compatible trust chain.
 7. Size the realm and client idle/maximum session lifetimes for the longest booking. A rotated
