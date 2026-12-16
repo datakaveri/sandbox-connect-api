@@ -41,6 +41,10 @@ func validateDashboardConfig(env ApiEnv) error {
 	return nil
 }
 
+// dashboardClockSkewTolerance is how far a client-supplied window end may be
+// ahead of the server clock before it is rejected.
+const dashboardClockSkewTolerance = 5 * time.Minute
+
 func parseDashboardQuery(values url.Values, kind string, now time.Time) (dashboardQuery, error) {
 	q := dashboardQuery{Kind: kind, ResourceType: "all", Page: 1, Size: 20, Sort: "bookedSessionHours:desc", Now: now.UTC()}
 	allowed := map[string]bool{"resourceType": true}
@@ -120,6 +124,11 @@ func parseDashboardQuery(values url.Values, kind string, now time.Time) (dashboa
 		if err != nil {
 			return q, fmt.Errorf("to must be an offset-bearing RFC3339 instant")
 		}
+	}
+	// Browsers send "to" from their own clock, which can run slightly ahead of
+	// ours; treat an end within the skew tolerance as "now" instead of rejecting.
+	if end.After(q.Now) && !end.After(q.Now.Add(dashboardClockSkewTolerance)) {
+		end = q.Now
 	}
 	if !start.Before(end) || end.After(q.Now) || end.Sub(start) > 30*24*time.Hour {
 		return q, fmt.Errorf("window must be positive, end no later than now, and span at most 30 days")

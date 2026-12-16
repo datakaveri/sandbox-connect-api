@@ -106,6 +106,15 @@ func TestDashboardQueryValidation(t *testing.T) {
 	if err != nil || !q.Window.From.Equal(dashboardTestInstant("2026-10-12T18:00:00Z")) {
 		t.Fatalf("offset normalization: %#v %v", q, err)
 	}
+	skewed := url.Values{"from": {"2026-10-13T00:00:00Z"}, "to": {"2026-10-14T10:00:02.135Z"}}
+	q, err = parseDashboardQuery(skewed, "summary", now)
+	if err != nil || !q.Window.To.Equal(now) {
+		t.Fatalf("clock skew within tolerance should clamp to now: %#v %v", q, err)
+	}
+	tooFar := url.Values{"from": {"2026-10-13T00:00:00Z"}, "to": {"2026-10-14T10:05:01Z"}}
+	if _, err := parseDashboardQuery(tooFar, "summary", now); err == nil {
+		t.Fatal("end beyond skew tolerance should fail")
+	}
 }
 
 func TestDashboardConfigValidation(t *testing.T) {
