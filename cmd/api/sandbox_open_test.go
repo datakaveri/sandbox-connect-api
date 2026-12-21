@@ -108,3 +108,11 @@ func TestOpenSandboxRequiresUser(t *testing.T) {
 		t.Fatalf("status %d, want 401", rec.Code)
 	}
 }
+
+func TestIstWallClockKeepsClockTimeAndAddsOffset(t *testing.T) {
+	stored := time.Date(2026, 12, 21, 16, 0, 0, 0, time.UTC) // how pgx returns a naive 16:00
+	got := istWallClock(stored).Format(time.RFC3339)
+	if got != "2026-12-21T16:00:00+05:30" {
+		t.Fatalf("got %s, want 2026-12-21T16:00:00+05:30", got)
+	}
+}

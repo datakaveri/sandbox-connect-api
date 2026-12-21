@@ -53,6 +53,12 @@ type sandboxOpenBooking struct {
 	ImageName    *string
 }
 
+// istWallClock reads a slot time as IST. slot_start and slot_end are stored
+// without a time zone as IST wall-clock times, and pgx returns them as UTC.
+func istWallClock(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), istLocation())
+}
+
 // sandboxOpenStatusRank orders booking statuses by preference: a running
 // notebook first, then one starting, then the next scheduled slot.
 var sandboxOpenStatusRank = map[string]int{
@@ -176,6 +182,7 @@ func (app *application) openSandbox(w http.ResponseWriter, r *http.Request) {
 			sendError(w, logger, http.StatusInternalServerError, "Internal server error")
 			return
 		}
+		b.SlotStart, b.SlotEnd = istWallClock(b.SlotStart), istWallClock(b.SlotEnd)
 		bookings = append(bookings, b)
 	}
 	if err := rows.Err(); err != nil {
