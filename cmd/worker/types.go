@@ -50,6 +50,7 @@ type Notebook struct {
 	GitURL             *string `json:"git_url"`
 	GitTokenSecretName *string `json:"git_token_secret_name"`
 	BookingID          *int64  `json:"booking_id"`
+	DatabankID         *string `json:"databank_id"`
 }
 type worker struct {
 	app               *application

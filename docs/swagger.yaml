@@ -245,6 +245,11 @@ definitions:
     properties:
       category:
         type: string
+      databankId:
+        description: |-
+          DatabankID is the dataset opened via "Open in Sandbox". It is exposed to
+          the notebook as DATABANK_ID once the slot starts.
+        type: string
       fileUrl:
         type: string
       gitAccessToken:
@@ -920,6 +925,33 @@ definitions:
         items:
           $ref: '#/definitions/main.OutputResponse'
         type: array
+    type: object
+  main.SandboxOpenRequest:
+    properties:
+      databankId:
+        type: string
+    required:
+    - databankId
+    type: object
+  main.SandboxOpenResponse:
+    properties:
+      bookingId:
+        type: integer
+      notebookName:
+        type: string
+      notebookUrl:
+        type: string
+      slotEnd:
+        type: string
+      slotStart:
+        type: string
+      state:
+        enum:
+        - live
+        - starting
+        - scheduled
+        - needs_booking
+        type: string
     type: object
   main.SlotTemplateResponse:
     properties:
@@ -2488,6 +2520,55 @@ paths:
       summary: Create Kubeflow profile
       tags:
       - profile
+  /v1/sandbox/open:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Used by the UI's "Open in Sandbox" action in booking mode. Returns the user's current sandbox instead of creating a new one.
+
+        `state` is `live` when a booking is `active` or `shutting_down` (open `notebookUrl`), `starting` when it is `ready` (poll `GET /v1/notebook/status/{notebookName}`, then open `notebookUrl`), `scheduled` when only a future booking exists (`slotStart` says when it opens), and `needs_booking` when the user has none (send them to the booking screen and pass `databankId` to `POST /v1/bookings`).
+
+        An existing sandbox is returned whatever dataset it was booked for; its `DATABANK_ID` is not changed. Only registered when API_BOOKINGS_ENABLED=true.
+      parameters:
+      - description: Dataset to open
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/main.SandboxOpenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.SandboxOpenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/main.Error401'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/main.Error403'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/main.Error422'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/main.Error429'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.Error500'
+      security:
+      - BearerAuth: []
+      summary: Open a dataset in the sandbox
+      tags:
+      - bookings
   /v1/slots/available:
     get:
       description: Returns slot-level availability for a category on a given date

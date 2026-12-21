@@ -305,6 +305,9 @@ type CreateBookingRequest struct {
 	GitURL             *string  `json:"gitUrl" validate:"omitempty"`
 	GitAccessToken     *string  `json:"gitAccessToken" validate:"omitempty"`
 	GitTokenSecretName *string  `json:"gitTokenSecretName" validate:"omitempty"`
+	// DatabankID is the dataset opened via "Open in Sandbox". It is exposed to
+	// the notebook as DATABANK_ID once the slot starts.
+	DatabankID *string `json:"databankId" validate:"omitempty"`
 }
 
 type CreateBookingResponse struct {

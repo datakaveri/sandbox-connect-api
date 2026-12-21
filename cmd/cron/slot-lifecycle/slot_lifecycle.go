@@ -144,7 +144,7 @@ func stepScheduledToReady(ctx context.Context, pool *db.PgPool, logger *slog.Log
 	// Select only (not updating yet) to keep transaction scope per booking.
 	query := fmt.Sprintf(`
 		SELECT id, user_id, category_name, slot_key, notebook_name, slot_date, slot_start, slot_end,
-		       file_url, git_url, git_token_secret_name
+		       file_url, git_url, git_token_secret_name, databank_id
 		FROM bookings
 		WHERE status = 'scheduled'
 		  AND slot_start <= %s
@@ -173,6 +173,7 @@ func stepScheduledToReady(ctx context.Context, pool *db.PgPool, logger *slog.Log
 			&b.FileURL,
 			&b.GitURL,
 			&b.GitTokenSecretName,
+			&b.DatabankID,
 		); err != nil {
 			return err
 		}
@@ -229,13 +230,13 @@ func processBookingToReady(ctx context.Context, pool *db.PgPool, logger *slog.Lo
 			user_id, name, namespace, pvc_name, storage_size,
 			cpu_request, cpu_limit, memory_request, memory_limit,
 			gpu_type, gpu_request, gpu_limit, instance_type, template_name,
-			booking_id, file_url, git_url, git_token_secret_name
+			booking_id, file_url, git_url, git_token_secret_name, databank_id
 		)
 		VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
 			$10, $11, $12, $13, $14,
-			$15, $16, $17, $18
+			$15, $16, $17, $18, $19
 		)
 		ON CONFLICT (name, namespace) DO NOTHING
 		RETURNING id
@@ -263,6 +264,7 @@ func processBookingToReady(ctx context.Context, pool *db.PgPool, logger *slog.Lo
 		b.FileURL,
 		b.GitURL,
 		b.GitTokenSecretName,
+		b.DatabankID,
 	).Scan(&notebookID)
 
 	if err != nil {
@@ -282,9 +284,10 @@ func processBookingToReady(ctx context.Context, pool *db.PgPool, logger *slog.Lo
 				 SET booking_id=COALESCE(booking_id, $1),
 				     file_url=COALESCE(file_url, $3),
 				     git_url=COALESCE(git_url, $4),
-				     git_token_secret_name=COALESCE(git_token_secret_name, $5)
+				     git_token_secret_name=COALESCE(git_token_secret_name, $5),
+				     databank_id=COALESCE(databank_id, $6)
 				 WHERE id=$2`,
-				b.ID, notebookID, b.FileURL, b.GitURL, b.GitTokenSecretName,
+				b.ID, notebookID, b.FileURL, b.GitURL, b.GitTokenSecretName, b.DatabankID,
 			); err2 != nil {
 				return err2
 			}

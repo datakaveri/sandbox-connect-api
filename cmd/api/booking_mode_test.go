@@ -180,3 +180,14 @@ func TestBookingModeRouterDisablesBookingAndSchedulingRoutes(t *testing.T) {
 		})
 	}
 }
+
+func TestBookingModeRouterSandboxOpenOnlyWhenBookingsEnabled(t *testing.T) {
+	rec := authenticatedRouterRequest(t, testBookingModeApp(true), http.MethodPost, "/v1/sandbox/open", []byte(`{}`))
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected sandbox open to be routed and validate the body, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = authenticatedRouterRequest(t, testBookingModeApp(false), http.MethodPost, "/v1/sandbox/open", []byte(`{"databankId":"ds-1"}`))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected sandbox open to be unavailable without bookings, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

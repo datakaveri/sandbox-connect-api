@@ -98,6 +98,11 @@ func (w *worker) BuildNotebook() (*unstructured.Unstructured, error) {
 	resources["requests"] = requests
 	resources["limits"] = limits
 	primary["resources"] = resources
+	if nb.DatabankID != nil && strings.TrimSpace(*nb.DatabankID) != "" {
+		if err := setContainerEnv(primary, databankIDEnvName, strings.TrimSpace(*nb.DatabankID)); err != nil {
+			return nil, err
+		}
+	}
 
 	initContainers, err := templateNamedItems(podSpec, "initContainers")
 	if err != nil {
@@ -223,6 +228,29 @@ func renderContainerMounts(container map[string]any, omitted map[string]struct{}
 		rendered = append(rendered, mount)
 	}
 	container["volumeMounts"] = rendered
+	return nil
+}
+
+// databankIDEnvName carries the dataset chosen via "Open in Sandbox" into the
+// notebook, so the databank widget can pre-fill it.
+const databankIDEnvName = "DATABANK_ID"
+
+// setContainerEnv sets name=value on the container, replacing a value the
+// template may already define so the rendered env has no duplicates.
+func setContainerEnv(container map[string]any, name, value string) error {
+	env, err := nestedSliceOrEmpty(container, "env")
+	if err != nil {
+		return fmt.Errorf("read primary env: %w", err)
+	}
+	for _, item := range env {
+		if entry, ok := item.(map[string]any); ok && entry["name"] == name {
+			delete(entry, "valueFrom")
+			entry["value"] = value
+			container["env"] = env
+			return nil
+		}
+	}
+	container["env"] = append(env, map[string]any{"name": name, "value": value})
 	return nil
 }
 

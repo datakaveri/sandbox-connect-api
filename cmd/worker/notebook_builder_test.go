@@ -193,3 +193,64 @@ func TestBuildNotebookPatchesTemplateOwnedPlatformTokenResources(t *testing.T) {
 		t.Fatalf("platform token pod label missing: found=%v err=%v labels=%#v", found, err, podLabels)
 	}
 }
+
+func envValue(t *testing.T, container map[string]any, name string) (string, int) {
+	t.Helper()
+	env, _ := container["env"].([]any)
+	value, count := "", 0
+	for _, item := range env {
+		entry, _ := item.(map[string]any)
+		if entry["name"] == name {
+			value, _ = entry["value"].(string)
+			count++
+		}
+	}
+	return value, count
+}
+
+func TestBuildNotebookSetsDatabankIDEnv(t *testing.T) {
+	databank := " ds-123_abc "
+	nb := Notebook{Name: "demo", Namespace: "user-ns", PVCname: "demo-pvc", StorageSize: "20Gi", CPURequest: 1, CPULimit: 1, MemoryRequest: "1Gi", MemoryLimit: "1Gi", DatabankID: &databank}
+	w := newBuilderTestWorker("cpu", nb)
+	built, err := w.BuildNotebook()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, count := envValue(t, primaryContainer(t, built), databankIDEnvName); count != 1 || value != "ds-123_abc" {
+		t.Fatalf("DATABANK_ID = %q (count %d), want ds-123_abc once", value, count)
+	}
+}
+
+func TestBuildNotebookOmitsDatabankIDEnvWhenUnset(t *testing.T) {
+	empty := "  "
+	for _, databank := range []*string{nil, &empty} {
+		nb := Notebook{Name: "demo", Namespace: "user-ns", PVCname: "demo-pvc", StorageSize: "20Gi", CPURequest: 1, CPULimit: 1, MemoryRequest: "1Gi", MemoryLimit: "1Gi", DatabankID: databank}
+		w := newBuilderTestWorker("cpu", nb)
+		built, err := w.BuildNotebook()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, count := envValue(t, primaryContainer(t, built), databankIDEnvName); count != 0 {
+			t.Fatalf("DATABANK_ID should be absent, found %d", count)
+		}
+	}
+}
+
+func TestSetContainerEnvReplacesTemplateValue(t *testing.T) {
+	container := map[string]any{"env": []any{
+		map[string]any{"name": "OTHER", "value": "x"},
+		map[string]any{"name": databankIDEnvName, "valueFrom": map[string]any{"configMapKeyRef": map[string]any{"name": "c", "key": "k"}}},
+	}}
+	if err := setContainerEnv(container, databankIDEnvName, "ds-1"); err != nil {
+		t.Fatal(err)
+	}
+	value, count := envValue(t, container, databankIDEnvName)
+	if count != 1 || value != "ds-1" {
+		t.Fatalf("got %q (count %d)", value, count)
+	}
+	for _, item := range container["env"].([]any) {
+		if entry := item.(map[string]any); entry["name"] == databankIDEnvName && entry["valueFrom"] != nil {
+			t.Fatal("valueFrom should be removed when the value is set")
+		}
+	}
+}

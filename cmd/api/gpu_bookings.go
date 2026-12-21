@@ -277,6 +277,13 @@ func (app *application) createGPUBooking(w http.ResponseWriter, r *http.Request)
 		sendError(w, logger, http.StatusBadRequest, err.Error())
 		return
 	}
+	req.DatabankID = normalizeOptionalString(req.DatabankID)
+	if req.DatabankID != nil {
+		if err := validateDatabankID(*req.DatabankID); err != nil {
+			sendError(w, logger, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+	}
 
 	profile := app.env.NotebookConfig.SlotConfigProfile
 	category, ok := gpuconfig.GetGPUCategory(profile, req.Category)
@@ -542,10 +549,10 @@ func (app *application) createGPUBooking(w http.ResponseWriter, r *http.Request)
 	insertQuery := `
 		INSERT INTO bookings (
 			user_id, category_name, resource_type, slot_key, slot_keys, notebook_name, slot_date, slot_start, slot_end, status,
-			file_url, git_url, git_token_secret_name
+			file_url, git_url, git_token_secret_name, databank_id
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, 'scheduled',
-			$10, $11, $12
+			$10, $11, $12, $13
 		) RETURNING id
 	`
 	var bookingID int64
@@ -564,6 +571,7 @@ func (app *application) createGPUBooking(w http.ResponseWriter, r *http.Request)
 		req.FileURL,
 		req.GitURL,
 		req.GitTokenSecretName,
+		req.DatabankID,
 	).Scan(&bookingID)
 	if err != nil {
 		if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23505" {

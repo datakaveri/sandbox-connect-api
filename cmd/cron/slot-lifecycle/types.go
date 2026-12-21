@@ -46,4 +46,5 @@ type GPUBookingRow struct {
 	FileURL            *string
 	GitURL             *string
 	GitTokenSecretName *string
+	DatabankID         *string
 }

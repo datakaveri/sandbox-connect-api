@@ -2189,6 +2189,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/sandbox/open": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Used by the UI's \"Open in Sandbox\" action in booking mode. Returns the user's current sandbox instead of creating a new one.\n\n` + "`" + `state` + "`" + ` is ` + "`" + `live` + "`" + ` when a booking is ` + "`" + `active` + "`" + ` or ` + "`" + `shutting_down` + "`" + ` (open ` + "`" + `notebookUrl` + "`" + `), ` + "`" + `starting` + "`" + ` when it is ` + "`" + `ready` + "`" + ` (poll ` + "`" + `GET /v1/notebook/status/{notebookName}` + "`" + `, then open ` + "`" + `notebookUrl` + "`" + `), ` + "`" + `scheduled` + "`" + ` when only a future booking exists (` + "`" + `slotStart` + "`" + ` says when it opens), and ` + "`" + `needs_booking` + "`" + ` when the user has none (send them to the booking screen and pass ` + "`" + `databankId` + "`" + ` to ` + "`" + `POST /v1/bookings` + "`" + `).\n\nAn existing sandbox is returned whatever dataset it was booked for; its ` + "`" + `DATABANK_ID` + "`" + ` is not changed. Only registered when API_BOOKINGS_ENABLED=true.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookings"
+                ],
+                "summary": "Open a dataset in the sandbox",
+                "parameters": [
+                    {
+                        "description": "Dataset to open",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/main.SandboxOpenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/main.SandboxOpenResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/main.Error401"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/main.Error403"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/main.Error422"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/main.Error429"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/main.Error500"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/slots/available": {
             "get": {
                 "security": [
@@ -2766,6 +2835,10 @@ const docTemplate = `{
             ],
             "properties": {
                 "category": {
+                    "type": "string"
+                },
+                "databankId": {
+                    "description": "DatabankID is the dataset opened via \"Open in Sandbox\". It is exposed to\nthe notebook as DATABANK_ID once the slot starts.",
                     "type": "string"
                 },
                 "fileUrl": {
@@ -3769,6 +3842,46 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/main.OutputResponse"
                     }
+                }
+            }
+        },
+        "main.SandboxOpenRequest": {
+            "type": "object",
+            "required": [
+                "databankId"
+            ],
+            "properties": {
+                "databankId": {
+                    "type": "string"
+                }
+            }
+        },
+        "main.SandboxOpenResponse": {
+            "type": "object",
+            "properties": {
+                "bookingId": {
+                    "type": "integer"
+                },
+                "notebookName": {
+                    "type": "string"
+                },
+                "notebookUrl": {
+                    "type": "string"
+                },
+                "slotEnd": {
+                    "type": "string"
+                },
+                "slotStart": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "live",
+                        "starting",
+                        "scheduled",
+                        "needs_booking"
+                    ]
                 }
             }
         },

@@ -50,6 +50,7 @@ func (app *application) router() http.Handler {
 		apiMux.HandleFunc("PUT /v1/bookings/{id}/notebook-token-session", app.rotateNotebookTokenSession)
 		apiMux.HandleFunc("GET /v1/slots/available", app.listGPUAvailableSlots)
 		apiMux.HandleFunc("GET /v1/slots/calendar", app.listGPUCalendarSlots)
+		apiMux.HandleFunc("POST /v1/sandbox/open", app.openSandbox)
 	} else {
 		apiMux.HandleFunc("POST /v1/notebook/create", app.createNotebook)
 		apiMux.HandleFunc("PATCH /v1/notebook/start", app.startNotebook)

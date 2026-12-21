@@ -459,7 +459,7 @@
                                                       "description":  "Creates a CPU or GPU booking. Empty optional runtime-asset fields are normalized away; use either gitAccessToken or gitTokenSecretName, not both.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"notebookName\": \"{{notebook_name}}\",\n  \"category\": \"{{category}}\",\n  \"slotDate\": \"{{slot_date}}\",\n  \"slotKeys\": [\n    \"{{slot_key}}\"\n  ],\n  \"fileUrl\": \"{{file_url}}\",\n  \"gitUrl\": \"{{git_url}}\",\n  \"gitAccessToken\": \"{{git_access_token}}\",\n  \"gitTokenSecretName\": \"{{git_token_secret_name}}\"\n}",
+                                                                   "raw":  "{\n  \"notebookName\": \"{{notebook_name}}\",\n  \"category\": \"{{category}}\",\n  \"slotDate\": \"{{slot_date}}\",\n  \"slotKeys\": [\n    \"{{slot_key}}\"\n  ],\n  \"fileUrl\": \"{{file_url}}\",\n  \"gitUrl\": \"{{git_url}}\",\n  \"gitAccessToken\": \"{{git_access_token}}\",\n  \"gitTokenSecretName\": \"{{git_token_secret_name}}\",\n  \"databankId\": \"{{databank_id}}\"\n}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -480,6 +480,56 @@
                                                                    }
                                                     }
                                                 ]
+                                  },
+                                  {
+                                      "name": "Open Dataset in Sandbox",
+                                      "request": {
+                                          "method": "POST",
+                                          "header": [
+                                              {
+                                                  "key": "Content-Type",
+                                                  "value": "application/json",
+                                                  "type": "text"
+                                              }
+                                          ],
+                                          "url": {
+                                              "raw": "{{base_url}}/v1/sandbox/open",
+                                              "host": [
+                                                  "{{base_url}}"
+                                              ],
+                                              "path": [
+                                                  "v1",
+                                                  "sandbox",
+                                                  "open"
+                                              ]
+                                          },
+                                          "description": "Open in Sandbox. Returns state live (open notebookUrl), starting (poll notebook status, then open notebookUrl), scheduled (opens at slotStart) or needs_booking (create a booking with databankId). Does not change any booking.",
+                                          "body": {
+                                              "mode": "raw",
+                                              "raw": "{\n  \"databankId\": \"{{databank_id}}\"\n}",
+                                              "options": {
+                                                  "raw": {
+                                                      "language": "json"
+                                                  }
+                                              }
+                                          }
+                                      },
+                                      "event": [
+                                          {
+                                              "listen": "test",
+                                              "script": {
+                                                  "type": "text/javascript",
+                                                  "exec": [
+                                                      "pm.test(\"Expected status code\", function () {",
+                                                      "    pm.expect([200]).to.include(pm.response.code);",
+                                                      "});",
+                                                      "pm.test(\"Known state\", function () {",
+                                                      "    pm.expect([\"live\", \"starting\", \"scheduled\", \"needs_booking\"]).to.include(pm.response.json().state);",
+                                                      "});"
+                                                  ]
+                                              }
+                                          }
+                                      ]
                                   },
                                   {
                                       "name":  "Cancel Scheduled Booking",
