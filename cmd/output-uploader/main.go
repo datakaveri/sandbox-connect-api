@@ -12,16 +12,20 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "deliver" {
+		if err := deliver(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	workspace := flag.String("workspace", "/workspace", "scratch directory")
 	id := flag.String("output-id", "", "trusted output ID")
 	prefix := flag.String("review-prefix", "", "trusted review prefix")
 	manifest := flag.String("manifest", "/workspace/manifest.json", "manifest destination")
 	csvOnly := flag.Bool("csv-only", true, "require CSV deliverables")
 	limits := output.Limits{}
-	flag.IntVar(&limits.MaxManifestBytes, "max-manifest-bytes", 262144, "manifest byte limit")
-	flag.IntVar(&limits.MaxManifestFiles, "max-files", output.DefaultMaxManifestFiles, "file count limit")
-	flag.Int64Var(&limits.MaxFileBytes, "max-file-bytes", output.DefaultMaxFileBytes, "file byte limit")
-	flag.Int64Var(&limits.MaxOutputBytes, "max-output-bytes", output.DefaultMaxOutputBytes, "total byte limit")
+	limitFlags(flag.CommandLine, &limits)
 	flag.Parse()
 	if *id == "" || !*csvOnly || flag.NArg() != 0 || limits.Validate() != nil {
 		fmt.Fprintln(os.Stderr, "invalid upload arguments")

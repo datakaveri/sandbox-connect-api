@@ -151,13 +151,15 @@ func (s *Store) SetPublishing(ctx context.Context, outputID, workerID string, le
 	return nil
 }
 
+// CompleteApproval records the result. WorkspaceManifestKey is empty, and stored as
+// NULL, when the files were delivered to the workspace volume instead of published.
 func (s *Store) CompleteApproval(ctx context.Context, outputID, workerID string, result PublicationResult) error {
 	approvedFileIDs, err := json.Marshal(result.ApprovedFileIDs)
 	if err != nil {
 		return err
 	}
 	command, err := s.pool.Exec(ctx, `UPDATE output_approvals
-		SET status=$3, workspace_prefix=$4, workspace_manifest_key=$5,
+		SET status=$3, workspace_prefix=$4, workspace_manifest_key=NULLIF($5,''),
 		    approved_file_ids=$6, completed_at=NOW(), claimed_by=NULL, claim_expires_at=NULL
 		WHERE output_id=$1 AND claimed_by=$2 AND status=$7`,
 		outputID, workerID, ApprovalApproved, result.WorkspacePrefix,

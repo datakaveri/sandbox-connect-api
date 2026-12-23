@@ -118,6 +118,9 @@ func main() {
 
 	var outputFilesClient *filesconnect.Client
 	if config.OutputConfig.Enabled {
+		if config.OutputConfig.WorkspaceDelivery && !config.WorkspaceEnabled {
+			utils.LogErrorAndExit(logger, "API_OUTPUT_WORKSPACE_DELIVERY_ENABLED requires WORKSPACE_ENABLED")
+		}
 		if strings.TrimSpace(config.OutputConfig.ApproverRoles) == "" {
 			utils.LogErrorAndExit(logger, "API_OUTPUT_ADMIN_ROLES is required when outputs are enabled")
 		}

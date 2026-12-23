@@ -26,6 +26,13 @@ data:
   OUTPUT_FILES_CONNECT_TIMEOUT_SECONDS: "30"
   OUTPUT_WORKFLOW_DEADLINE_SECONDS: "1800"
   OUTPUT_WORKFLOW_TTL_SECONDS: "3600"
+  # true: approved files go only to <workspace claim>/outputs/<output-id>/.
+  # false: approved files are published to the file server's user area.
+  # Set API_OUTPUT_WORKSPACE_DELIVERY_ENABLED on the Sandbox API to the same value.
+  # Requires a Files Connect build with authorize-delivery and an uploader image with "deliver".
+  OUTPUT_WORKSPACE_DELIVERY_ENABLED: "false"
+  OUTPUT_WORKSPACE_DELIVERY_PVC: "workspace"
+  OUTPUT_WORKSPACE_DELIVERY_DEADLINE_SECONDS: "900"
   # Automatic participant-namespace provisioning: off | dry-run | apply.
   # Start with dry-run and review the logged drift before switching to apply.
   OUTPUT_PROVISION_MODE: "dry-run"
