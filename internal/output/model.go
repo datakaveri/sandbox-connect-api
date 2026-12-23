@@ -91,3 +91,10 @@ type PublicationResult struct {
 	WorkspaceManifestKey string
 	ApprovedFileIDs      []string
 }
+
+// DeliveryAuthorization lets a workspace delivery read one approved output.
+type DeliveryAuthorization struct {
+	// Token only reads this output's review files. It is never stored.
+	Token           string
+	ApprovedFileIDs []string
+}

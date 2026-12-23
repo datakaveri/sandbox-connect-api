@@ -129,6 +129,36 @@ The controller validates both destination paths and the exact approved ID set.
 Workspace list/preview/download use opaque IDs derived from workspace object keys, so those
 IDs differ from review IDs and remain stable within their respective contexts.
 
+## Deliver approved output to the workspace volume
+
+With workspace delivery enabled, the controller calls this instead of publish, and nothing
+is copied to the workspace databank.
+
+`POST /v1/outputs/{output_id}/authorize-delivery` takes the publish request body and
+publication identity, and applies the same checks.
+
+```json
+{
+  "success": true,
+  "data": {
+    "deliveryToken": "<short-lived token for this output>",
+    "approvedFileIds": ["<review fileId>"]
+  }
+}
+```
+
+`deliveryToken` must authorize nothing except the two reads below, for this output, and
+expire within one hour.
+
+`GET /v1/outputs/{output_id}/delivery` returns `reviewPrefix` and the completed `manifest`,
+whose entries use the object schema shown in the upload request. An incomplete output
+returns 409.
+
+`GET /v1/outputs/{output_id}/delivery/files/{file_id}/download` returns
+`{"success": true, "data": {"url": "https://...", "expiresAt": "..."}}`. The URL is requested
+just before each download, so it can be short-lived. Redirects are rejected, and the
+receiver verifies size and SHA-256 before the file becomes visible.
+
 ## Limits and errors
 
 Configure the same manifest byte, file count, per-file byte, and total byte limits in the API,

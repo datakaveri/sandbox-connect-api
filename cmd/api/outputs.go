@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/google/uuid"
@@ -18,10 +20,13 @@ type OutputConfig struct {
 	Enabled            bool   `env:"API_OUTPUTS_ENABLED" envDefault:"false"`
 	SourceNotebookPath string `env:"API_OUTPUT_NOTEBOOK_PATH" envDefault:"nha_ps4_output_template.ipynb"`
 	ApproverRoles      string `env:"API_OUTPUT_ADMIN_ROLES" envDefault:""`
-	MaxManifestBytes   int    `env:"API_OUTPUT_MAX_MANIFEST_BYTES" envDefault:"262144"`
-	MaxManifestFiles   int    `env:"API_OUTPUT_MAX_MANIFEST_FILES" envDefault:"1000"`
-	MaxFileBytes       int64  `env:"API_OUTPUT_MAX_FILE_BYTES" envDefault:"268435456"`
-	MaxOutputBytes     int64  `env:"API_OUTPUT_MAX_BYTES" envDefault:"1073741824"`
+	// WorkspaceDelivery must match OUTPUT_WORKSPACE_DELIVERY_ENABLED on the output controller.
+	// Approved files are then only in the shared workspace folder, not on the file server.
+	WorkspaceDelivery bool  `env:"API_OUTPUT_WORKSPACE_DELIVERY_ENABLED" envDefault:"false"`
+	MaxManifestBytes  int   `env:"API_OUTPUT_MAX_MANIFEST_BYTES" envDefault:"262144"`
+	MaxManifestFiles  int   `env:"API_OUTPUT_MAX_MANIFEST_FILES" envDefault:"1000"`
+	MaxFileBytes      int64 `env:"API_OUTPUT_MAX_FILE_BYTES" envDefault:"268435456"`
+	MaxOutputBytes    int64 `env:"API_OUTPUT_MAX_BYTES" envDefault:"1073741824"`
 }
 
 type FilesConnectConfig struct {
@@ -386,6 +391,25 @@ func (app *application) downloadAdminOutputFile(w http.ResponseWriter, r *http.R
 	sendError(w, getLogger(r), http.StatusNotFound, "Output file not found")
 }
 
+// ensureOutputWorkspace creates the owner's shared workspace claim if it is missing,
+// because the controller delivers approved files into it but may not create claims.
+// The approval is already queued, so a failure here is logged rather than returned:
+// delivery then fails visibly and approving again retries both.
+func (app *application) ensureOutputWorkspace(ctx context.Context, logger *slog.Logger, outputID string) {
+	if !app.env.WorkspaceEnabled {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	record, err := app.outputStore.GetByID(ctx, outputID)
+	if err == nil {
+		err = app.ensureProfileWorkspacePVC(ctx, logger, record.Namespace)
+	}
+	if err != nil {
+		logger.Error("failed to ensure workspace for approved output", "error", err, "output_id", outputID)
+	}
+}
+
 // approveOutput godoc
 // @Summary      Approve and publish output files
 // @Description  Queues idempotent Files Connect publication into the owner's object-backed workspace.
@@ -425,6 +449,9 @@ func (app *application) approveOutput(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if approval.Status != output.ApprovalApproved {
+		app.ensureOutputWorkspace(r.Context(), getLogger(r), outputID)
+	}
 	sendResponseJson(w, getLogger(r), http.StatusAccepted, ApprovalResponse{
 		OutputID: approval.OutputID, Status: string(approval.Status),
 	})
@@ -442,6 +469,10 @@ func (app *application) listWorkspaceFiles(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	user := r.Context().Value(UserContextKey).(UserInfo)
+	if app.env.OutputConfig.WorkspaceDelivery {
+		sendResponseJson(w, getLogger(r), http.StatusOK, WorkspaceFilesResponse{Files: []filesconnect.File{}})
+		return
+	}
 	files, err := app.outputFiles.ListWorkspace(r.Context(), user.Sub)
 	if err != nil {
 		handleFilesConnectError(w, r, err)
@@ -463,6 +494,10 @@ func (app *application) previewWorkspaceFile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	user := r.Context().Value(UserContextKey).(UserInfo)
+	if app.env.OutputConfig.WorkspaceDelivery {
+		sendError(w, getLogger(r), http.StatusNotFound, "Output file not found")
+		return
+	}
 	preview, err := app.outputFiles.PreviewWorkspaceFile(r.Context(), user.Sub, r.PathValue("file_id"))
 	if err != nil {
 		handleFilesConnectError(w, r, err)
@@ -484,6 +519,10 @@ func (app *application) downloadWorkspaceFile(w http.ResponseWriter, r *http.Req
 		return
 	}
 	user := r.Context().Value(UserContextKey).(UserInfo)
+	if app.env.OutputConfig.WorkspaceDelivery {
+		sendError(w, getLogger(r), http.StatusNotFound, "Output file not found")
+		return
+	}
 	download, err := app.outputFiles.DownloadWorkspaceFile(r.Context(), user.Sub, r.PathValue("file_id"))
 	if err != nil {
 		handleFilesConnectError(w, r, err)

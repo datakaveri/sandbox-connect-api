@@ -567,6 +567,10 @@ the same thing for each — the distinction is the point of this subsection.
   `API_FILES_CONNECT_REVIEW_DATABANK_ID`, and
   `API_FILES_CONNECT_WORKSPACE_DATABANK_ID`. The API refuses to start if the admin-role list is
   empty or the Files Connect client configuration is invalid.
+- **Workspace delivery:** `API_OUTPUT_WORKSPACE_DELIVERY_ENABLED` (default `false`) must match
+  `OUTPUT_WORKSPACE_DELIVERY_ENABLED` on the output controller and requires `WORKSPACE_ENABLED=true`.
+  Approved files are then only in the owner's shared workspace folder: `GET /v1/workspace/files`
+  returns an empty list, and its preview and download routes return 404.
 - **Limits:** `API_OUTPUT_MAX_MANIFEST_BYTES` (default 262144),
   `API_OUTPUT_MAX_MANIFEST_FILES` (default 1000), `API_OUTPUT_MAX_FILE_BYTES`
   (default 256 MiB), `API_OUTPUT_MAX_BYTES` (default 1 GiB),

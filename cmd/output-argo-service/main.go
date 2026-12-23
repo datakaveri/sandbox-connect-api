@@ -58,6 +58,11 @@ type serviceConfig struct {
 	WorkflowDeadlineSeconds        int64  `env:"OUTPUT_WORKFLOW_DEADLINE_SECONDS" envDefault:"1800"`
 	WorkflowTTLSeconds             int64  `env:"OUTPUT_WORKFLOW_TTL_SECONDS" envDefault:"3600"`
 
+	// Copy approved files into the owner's shared workspace claim after publication.
+	WorkspaceDeliveryEnabled         bool   `env:"OUTPUT_WORKSPACE_DELIVERY_ENABLED" envDefault:"false"`
+	WorkspaceDeliveryClaim           string `env:"OUTPUT_WORKSPACE_DELIVERY_PVC" envDefault:"workspace"`
+	WorkspaceDeliveryDeadlineSeconds int64  `env:"OUTPUT_WORKSPACE_DELIVERY_DEADLINE_SECONDS" envDefault:"900"`
+
 	// Automatic namespace provisioning: off (default), dry-run, or apply.
 	ProvisionMode                  string   `env:"OUTPUT_PROVISION_MODE" envDefault:"off"`
 	ProvisionIntervalSeconds       int      `env:"OUTPUT_PROVISION_INTERVAL_SECONDS" envDefault:"600"`
@@ -138,6 +143,11 @@ func main() {
 				ActiveDeadlineSeconds:          config.WorkflowDeadlineSeconds,
 				TTLSecondsAfterFinished:        config.WorkflowTTLSeconds,
 			},
+			Delivery: outputargo.DeliveryConfig{
+				Enabled:               config.WorkspaceDeliveryEnabled,
+				ClaimName:             config.WorkspaceDeliveryClaim,
+				ActiveDeadlineSeconds: config.WorkspaceDeliveryDeadlineSeconds,
+			},
 		}, logger)
 	if err != nil {
 		logger.Error("initialize controller", "error", err)
@@ -157,7 +167,8 @@ func main() {
 		go provisioner.Run(ctx, time.Duration(config.ProvisionIntervalSeconds)*time.Second)
 		logger.Info("namespace provisioner started", "mode", string(provisioner.Mode()))
 	}
-	logger.Info("controller started", "worker_id", config.WorkerID)
+	logger.Info("controller started", "worker_id", config.WorkerID,
+		"workspace_delivery", config.WorkspaceDeliveryEnabled)
 	for ctx.Err() == nil {
 		if err := controller.RunOnce(ctx); err != nil && ctx.Err() == nil {
 			logger.Error("reconciliation failed", "error", err)

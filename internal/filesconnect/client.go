@@ -104,6 +104,32 @@ func newClient(config Config, requireDatabanks bool) (*Client, error) {
 	}, nil
 }
 
+// approvalRequest identifies an approved output to Files Connect, which verifies every field.
+type approvalRequest struct {
+	OutputID            string                `json:"outputId"`
+	OwnerID             string                `json:"ownerId"`
+	ReviewDatabankID    string                `json:"reviewDatabankId"`
+	WorkspaceDatabankID string                `json:"workspaceDatabankId"`
+	ReviewPrefix        string                `json:"reviewPrefix"`
+	ReviewManifestKey   string                `json:"reviewManifestKey"`
+	WorkspacePrefix     string                `json:"workspacePrefix"`
+	Files               []output.ManifestFile `json:"files"`
+}
+
+func (c *Client) approvalRequest(work output.ApprovalWork) (approvalRequest, error) {
+	manifest, err := c.limits.Parse(work.Output.OutputManifest, work.Output.ReviewPrefix)
+	if err != nil {
+		return approvalRequest{}, fmt.Errorf("validate stored output manifest: %w", err)
+	}
+	return approvalRequest{
+		OutputID: work.Output.ID, OwnerID: work.Output.UserID,
+		ReviewDatabankID: c.reviewDatabankID, WorkspaceDatabankID: c.workspaceDatabankID,
+		ReviewPrefix: work.Output.ReviewPrefix, ReviewManifestKey: work.Output.ReviewManifestKey,
+		WorkspacePrefix: work.Approval.WorkspacePrefix, Files: manifest.Files,
+	}, nil
+}
+
+// Publish copies an approved output into the owner's area of the file server.
 func (c *Client) Publish(ctx context.Context, work output.ApprovalWork) (output.PublicationResult, error) {
 	var response struct {
 		Success bool `json:"success"`
@@ -113,36 +139,17 @@ func (c *Client) Publish(ctx context.Context, work output.ApprovalWork) (output.
 			ApprovedFileIDs      []string `json:"approvedFileIds"`
 		} `json:"data"`
 	}
-	request := struct {
-		OutputID            string                `json:"outputId"`
-		OwnerID             string                `json:"ownerId"`
-		ReviewDatabankID    string                `json:"reviewDatabankId"`
-		WorkspaceDatabankID string                `json:"workspaceDatabankId"`
-		ReviewPrefix        string                `json:"reviewPrefix"`
-		ReviewManifestKey   string                `json:"reviewManifestKey"`
-		WorkspacePrefix     string                `json:"workspacePrefix"`
-		Files               []output.ManifestFile `json:"files"`
-	}{
-		OutputID: work.Output.ID, OwnerID: work.Output.UserID,
-		ReviewDatabankID: c.reviewDatabankID, WorkspaceDatabankID: c.workspaceDatabankID,
-		ReviewPrefix: work.Output.ReviewPrefix, ReviewManifestKey: work.Output.ReviewManifestKey,
-		WorkspacePrefix: work.Approval.WorkspacePrefix,
-	}
-	manifest, err := c.limits.Parse(work.Output.OutputManifest, work.Output.ReviewPrefix)
+	request, err := c.approvalRequest(work)
 	if err != nil {
-		return output.PublicationResult{}, fmt.Errorf("validate stored output manifest: %w", err)
-	}
-	if err := output.ValidateManifestPrefix(manifest, work.Output.ReviewPrefix); err != nil {
 		return output.PublicationResult{}, err
 	}
-	request.Files = manifest.Files
 	endpoint := c.baseURL + "/outputs/" + url.PathEscape(work.Output.ID) + "/publish"
 	if err := c.doJSON(ctx, http.MethodPost, endpoint, request, &response); err != nil {
 		return output.PublicationResult{}, err
 	}
 	if !response.Success || response.Data.WorkspacePrefix != work.Approval.WorkspacePrefix ||
 		response.Data.WorkspaceManifestKey != work.Approval.WorkspacePrefix+"manifest.json" ||
-		!sameFileIDs(manifest.Files, response.Data.ApprovedFileIDs) {
+		!sameFileIDs(request.Files, response.Data.ApprovedFileIDs) {
 		return output.PublicationResult{}, fmt.Errorf("files connect returned an invalid publication result")
 	}
 	return output.PublicationResult{

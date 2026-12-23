@@ -14,7 +14,9 @@ POST /v1/outputs/{output_id}/publish endpoint. Files Connect publishes the
 approved files under
 user-workspaces/users/<user>/outputs/<output-id>/.
 
-No RWX filesystem is needed for this demo path. The workflow still needs a
+With workspace delivery enabled (see below), approved files go to the owner's shared
+`workspace` claim instead. Without it, no RWX filesystem is needed.
+The workflow still needs a
 normal namespace-local RWO scratch PVC and read-only access to the participant
 notebook PVC.
 
@@ -69,6 +71,39 @@ ValidatingAdmissionPolicies, matched only to the controller's ServiceAccount,
 limit its writes to profile namespaces (or `sandbox`), the provisioned object
 names, `output-runner` tokens, and the `output-runner-executor` binding. Roll
 out with `validationActions: [Warn, Audit]`, then `[Deny]`.
+
+## Workspace delivery
+
+`OUTPUT_WORKSPACE_DELIVERY_ENABLED` chooses where approved files go:
+
+- `false`: Files Connect publishes them to the file server's user area (the original path).
+- `true`: they go only to the owner's shared `workspace` claim. Nothing is copied to the
+  file server's user area. The reviewed originals stay in the private review area.
+
+Set `API_OUTPUT_WORKSPACE_DELIVERY_ENABLED` on the Sandbox API to the same value. It
+hides file server files from users, including outputs published earlier.
+
+The controller cannot mount a claim from another namespace, so it creates a
+`output-<id>-deliver-<attempt>` Workflow in the owner's namespace. That pod mounts the
+claim read-write, downloads the files from the review area, verifies size and SHA-256,
+and renames the finished folder to `outputs/<output-id>/`. Notebooks see it read-only at
+`~/workspace/outputs/<output-id>/`.
+
+- The approval becomes `approved` only after delivery succeeds, with a NULL
+  `workspace_manifest_key`. On failure it becomes `failed` with a `workspace_delivery_*`
+  code. Approving again retries, which is safe to repeat.
+- The pod gets a one-hour token that only reads that output, never the shared upload
+  token. The token is visible in the Workflow to anyone who can read Workflows in the
+  owner's namespace.
+- The Sandbox API creates a missing `workspace` claim on approval
+  (`WORKSPACE_ENABLED=true`), so the controller needs no new RBAC.
+- The controller handles one item at a time, so a slow delivery delays other outputs
+  by up to `OUTPUT_WORKSPACE_DELIVERY_DEADLINE_SECONDS` (at most 3000).
+
+Roll out Files Connect first, then the Sandbox API, uploader digest, and controller
+image with both settings `false`, then set both to `true`. To roll back, set both to
+`false`: new approvals are published to the file server again and earlier published files
+reappear. Outputs approved while delivery was on stay in the workspace only.
 
 ## Required decisions and external work
 

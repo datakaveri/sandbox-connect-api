@@ -36,6 +36,7 @@ type Queue interface {
 
 type Publisher interface {
 	Publish(context.Context, output.ApprovalWork) (output.PublicationResult, error)
+	AuthorizeDelivery(context.Context, output.ApprovalWork) (output.DeliveryAuthorization, error)
 }
 
 // NamespaceProvisioner ensures namespace-local workflow prerequisites exist.
@@ -56,6 +57,7 @@ type ControllerConfig struct {
 	MaxFileBytes     int64
 	MaxOutputBytes   int64
 	Workflow         WorkflowConfig
+	Delivery         DeliveryConfig
 }
 
 type Controller struct {
@@ -83,6 +85,9 @@ func NewController(queue Queue, publisher Publisher, kube dynamic.Interface, con
 	}
 	config.Workflow.Limits = output.Limits{MaxManifestBytes: config.MaxManifestBytes, MaxManifestFiles: config.MaxManifestFiles, MaxFileBytes: config.MaxFileBytes, MaxOutputBytes: config.MaxOutputBytes}
 	if err := config.Workflow.Validate(); err != nil {
+		return nil, err
+	}
+	if err := config.Delivery.Validate(); err != nil {
 		return nil, err
 	}
 	return &Controller{queue: queue, publisher: publisher, kube: kube, config: config, logger: logger}, nil
@@ -237,6 +242,9 @@ func (c *Controller) waitForPVCRelease(ctx context.Context, record output.Record
 func (c *Controller) reconcileApproval(ctx context.Context, work output.ApprovalWork) error {
 	if err := c.queue.SetPublishing(ctx, work.Output.ID, c.config.WorkerID, c.config.ClaimLease); err != nil {
 		return fmt.Errorf("mark approval as publishing: %w", err)
+	}
+	if c.config.Delivery.Enabled {
+		return c.reconcileDelivery(ctx, work)
 	}
 	result, err := c.publisher.Publish(ctx, work)
 	if err != nil {

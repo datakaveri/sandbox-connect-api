@@ -49,6 +49,9 @@ data:
   API_OUTPUTS_ENABLED: "false"
   API_OUTPUT_NOTEBOOK_PATH: "nha_ps4_output_template.ipynb"
   API_OUTPUT_ADMIN_ROLES: "cos_admin"
+  # Approved files are only in the shared workspace folder; /v1/workspace/files is empty.
+  # Must match OUTPUT_WORKSPACE_DELIVERY_ENABLED on output-argo-service.
+  API_OUTPUT_WORKSPACE_DELIVERY_ENABLED: "false"
   API_OUTPUT_MAX_MANIFEST_BYTES: "262144"
   API_OUTPUT_MAX_MANIFEST_FILES: "1000"
   API_OUTPUT_MAX_FILE_BYTES: "268435456"

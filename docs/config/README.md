@@ -120,4 +120,5 @@ others is the most common cause of a broken deployment.
 | Demo-file init | `API_DISABLE_INIT` and `spec.lifecycle.demoFiles.enabled` in both notebook templates | Inverses of each other. `API_DISABLE_INIT=false` requires `demoFiles.enabled: true`. |
 | Slot profile | `SLOT_CONFIG_PROFILE` on both the API and slot-lifecycle controller | Same profile name. |
 | Shared workspace | `WORKSPACE_ENABLED` on both the API and the worker | Same boolean. The API creates the `workspace` PVC; the worker mounts it. Disagreeing either way breaks notebooks or creates unused workspace claims. |
+| Approved output destination | `API_OUTPUT_WORKSPACE_DELIVERY_ENABLED` on the API and `OUTPUT_WORKSPACE_DELIVERY_ENABLED` on `output-argo-service` | Same boolean. If only the controller has it, users see an outdated file list; if only the API has it, newly approved files are published where users cannot see them. |
 | Registry pull secret | `API_REGISTRY_SECRET_NAME` and `spec…imagePullSecrets[].name` in both notebook templates | Same secret name, same namespace. |

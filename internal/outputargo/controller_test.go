@@ -3,6 +3,7 @@ package outputargo
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"testing"
@@ -59,6 +60,10 @@ type publicationClient struct {
 
 func (p publicationClient) Publish(context.Context, output.ApprovalWork) (output.PublicationResult, error) {
 	return p.result, p.err
+}
+
+func (publicationClient) AuthorizeDelivery(context.Context, output.ApprovalWork) (output.DeliveryAuthorization, error) {
+	return output.DeliveryAuthorization{}, errors.New("delivery must not be used")
 }
 
 func TestReconcileApprovalPublishesThroughFilesService(t *testing.T) {
